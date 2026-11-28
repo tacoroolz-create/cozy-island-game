@@ -2,9 +2,12 @@
 // filled by sliding each pixel toward a pixel of the same color. Positions are
 // snapped back onto the grid, so no new colors appear.
 //
-// Matching is done in centroid-aligned space. A pose that only shifts then
-// slides as a whole, and a pose that changes shape morphs from its own middle
-// instead of dissolving where the two drawings overlap.
+// A pixel that is the same color on the same cell in both poses is anchored
+// and does not move. The pixels that differ are matched in centroid-aligned
+// space, so a whole pose that shifts still slides. When some of that color is
+// already anchored, a differing pixel only travels a short gap. A longer jump
+// fades out where it was and fades in where it is going, instead of dragging
+// the settled part of the drawing along with it.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -15,6 +18,9 @@
   // Full pair list is fine up to this many candidate pairs. Larger single-color
   // regions (a big flat fill) use a faster spatial sort instead.
   const PAIR_LIMIT = 700000;
+  // Once part of a color is anchored, leftover pixels of that color will not
+  // cross the sprite to find a partner. 6px covers a limb step on these sprites.
+  const MAX_HOP2 = 6 * 6;
   const SPIRAL = makeSpiral(1);
 
   function rgb(r, g, b) {
@@ -145,36 +151,70 @@
   }
 
   function matchColor(color, A, B, travels) {
-    const ca = A.length ? centroid(A) : centroid(B);
-    const cb = B.length ? centroid(B) : ca;
-    const dx = cb.x - ca.x;
-    const dy = cb.y - ca.y;
-    const aligned = new Array(A.length);
+    const bAt = new Map();
+    for (let j = 0; j < B.length; j++) bAt.set(B[j].x + ',' + B[j].y, j);
+    const keepA = [];
+    const keepB = [];
+    const takenB = new Uint8Array(B.length);
+    let anchored = 0;
     for (let i = 0; i < A.length; i++) {
-      aligned[i] = { x: A[i].x + dx, y: A[i].y + dy };
-    }
-    const match = assign(aligned, B);
-    const matchedA = [];
-    const matchedB = [];
-    for (let p = 0; p < match.pairs.length; p++) {
-      const i = match.pairs[p][0];
-      const j = match.pairs[p][1];
+      const j = bAt.get(A[i].x + ',' + A[i].y);
+      if (j === undefined || takenB[j]) {
+        keepA.push(A[i]);
+        continue;
+      }
+      takenB[j] = 1;
+      anchored++;
       travels.push({
         kind: 'move',
+        stay: true,
         color: color,
         x0: A[i].x,
         y0: A[i].y,
         x1: B[j].x,
         y1: B[j].y,
       });
-      matchedA.push(A[i]);
-      matchedB.push(B[j]);
     }
+    for (let j = 0; j < B.length; j++) if (!takenB[j]) keepB.push(B[j]);
 
+    const ca = keepA.length ? centroid(keepA) : centroid(keepB.length ? keepB : A);
+    const cb = keepB.length ? centroid(keepB) : ca;
+    // Anchored colors match by real distance, so a foot does not get paired
+    // with the head. An unanchored color is a whole moving part, and lining
+    // up its center lets that part slide.
+    const dx = anchored ? 0 : cb.x - ca.x;
+    const dy = anchored ? 0 : cb.y - ca.y;
+    const aligned = new Array(keepA.length);
+    for (let i = 0; i < keepA.length; i++) {
+      aligned[i] = { x: keepA[i].x + dx, y: keepA[i].y + dy };
+    }
+    const match = assign(aligned, keepB);
+    const matchedA = [];
+    const matchedB = [];
     const dead = [];
-    for (let i = 0; i < A.length; i++) if (!match.usedA[i]) dead.push(A[i]);
     const born = [];
-    for (let j = 0; j < B.length; j++) if (!match.usedB[j]) born.push(B[j]);
+    const heldA = new Uint8Array(keepA.length);
+    const heldB = new Uint8Array(keepB.length);
+    for (let p = 0; p < match.pairs.length; p++) {
+      const i = match.pairs[p][0];
+      const j = match.pairs[p][1];
+      const hop = dist2(keepA[i], keepB[j]);
+      if (anchored && hop > MAX_HOP2) continue;
+      heldA[i] = 1;
+      heldB[j] = 1;
+      travels.push({
+        kind: 'move',
+        color: color,
+        x0: keepA[i].x,
+        y0: keepA[i].y,
+        x1: keepB[j].x,
+        y1: keepB[j].y,
+      });
+      matchedA.push(keepA[i]);
+      matchedB.push(keepB[j]);
+    }
+    for (let i = 0; i < keepA.length; i++) if (!heldA[i]) dead.push(keepA[i]);
+    for (let j = 0; j < keepB.length; j++) if (!heldB[j]) born.push(keepB[j]);
 
     // Outer pixels leave first. Inner holes fill first.
     dead.sort(function (p, q) { return dist2(q, ca) - dist2(p, ca); });
@@ -290,10 +330,12 @@
         iy: iy,
         err: Math.abs(p.x - ix) + Math.abs(p.y - iy),
         kind: travels[i].kind,
+        stay: travels[i].stay === true,
         color: travels[i].color,
       });
     }
     visible.sort(function (a, b) {
+      if (a.stay !== b.stay) return a.stay ? -1 : 1;
       if (a.kind !== b.kind) return a.kind === 'move' ? -1 : 1;
       return a.err - b.err || a.i - b.i;
     });

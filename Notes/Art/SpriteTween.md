@@ -11,7 +11,7 @@ Pixsplat stays the drawing tool. Export the start pose and the end pose as PNG f
 
 ## How the match behaves
 
-Pixels of one color only travel to pixels of that same color, so the palette stays the colors you drew. A color used more in the end pose grows in. A color used less shrinks away. Leave a little empty margin around the pose so a moving part is not clipped.
+Pixels of one color only travel to pixels of that same color, so the palette stays the colors you drew. A pixel that is the same color on the same cell in both poses stays there. Pixels that differ travel only a short gap when the rest of that color is already sitting still, so a foot does not drag the outline with it. A color used more in the end pose grows in. A color used less shrinks away. Leave a little empty margin around the pose so a moving part is not clipped.
 
 A move of N pixels needs about N − 1 in-betweens to land on every pixel along the way. Fewer frames means some steps jump. More frames repeats a picture once the step is already one pixel.
 

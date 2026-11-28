@@ -154,6 +154,33 @@ const blue = T.rgb(40, 80, 200);
   ok(eq(frames[3], rect(W, H, 3, 3, 1, 1, red)), 'open frame after the pin leaves it toward the end');
 }
 
+// Pixels that already agree stay put. A separate clump may slide. A clump
+// farther than the hop limit fades instead of crossing the sprite.
+{
+  const src = T.blank(W, H);
+  const dst = T.blank(W, H);
+  T.paintRect(src, W, 2, 2, 4, 4, red);
+  T.paintRect(dst, W, 2, 2, 4, 4, red);
+  T.paintRect(src, W, 2, 10, 4, 1, red);
+  T.paintRect(dst, W, 2, 14, 4, 1, red);
+  T.paintRect(src, W, 1, 0, 1, 1, blue);
+  T.paintRect(dst, W, 1, 15, 1, 1, blue);
+  T.paintRect(src, W, 8, 8, 1, 1, blue);
+  T.paintRect(dst, W, 8, 8, 1, 1, blue);
+  const mid = T.frameAt(src, dst, W, H, 0.5);
+  for (let y = 2; y < 6; y++) {
+    for (let x = 2; x < 6; x++) {
+      ok(countColor(mid, red) >= 16, 'settled red is still present');
+      const i = (y * W + x) * 4;
+      ok(mid[i] === 200 && mid[i + 3] === 255, 'body pixel stays at ' + x + ',' + y);
+    }
+  }
+  ok(eq(mid.slice((12 * W + 2) * 4, (12 * W + 6) * 4), rect(W, H, 2, 12, 4, 1, red).slice((12 * W + 2) * 4, (12 * W + 6) * 4)), 'the moving row is halfway down');
+  const fly = (8 * W + 1) * 4;
+  ok(mid[fly + 3] === 0, 'a far pixel does not cross the sprite');
+  ok(mid[(8 * W + 8) * 4 + 3] === 255, 'the anchored blue pixel stays');
+}
+
 // The example arm moves up and the shirt stays.
 {
   const ex = T.examplePoses();
