@@ -29,4 +29,10 @@ An upscaled PNG made of solid blocks (a 16×16 drawing saved at 128×128) is rea
 
 Drop start and end on the tween page for the long move. The blink is not on that path. Drop start and mid, then mid and end, to test the blink on its own.
 
+## Piko's walk
+
+Robot sheets are three poses: neutral, one step, the other step. The game plays them neutral, step, neutral, other step. `assets/sprites/npcs/piko.png` is that loop with two in-betweens on every step, so the file is 192×96: 12 columns of 16×32, three rows (down, up, side). Column 0 is still the stand, which is what she holds while idle.
+
+The drawn front and back only move an arm and a foot, so those rows stay small. The side row is the stride. A sheet wider than three columns is already in play order, and the game runs the whole row in the old 600ms so the extra frames do not slow the step.
+
 [[SPRITE_MAP]]

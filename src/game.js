@@ -7331,6 +7331,9 @@ const CHAR_FH = 32;            // source frame height
 const WALK_FRAME_MS = 150;     // ms per animation frame
 // 3-frame walk rows play center→step→center→other-step (1,2,1,3 in 1-indexed art terms).
 const WALK_CYCLE_3 = [0, 1, 0, 2];
+// A wider sheet already contains that loop, with the gaps drawn in.
+// Play the whole row in one old 4-beat so the extra frames do not slow the step.
+const WALK_CYCLE_MS = WALK_FRAME_MS * WALK_CYCLE_3.length;
 const BOB_PATTERN = [0, -1, -2, -1]; // vertical bob offsets for still-image walk
 
 // Draw an image, optionally mirrored horizontally, optionally from a source rect.
@@ -7398,7 +7401,11 @@ function drawCharacterSprite(spr, dx, dy, facing, moving, idleAnim) {
     }
     let frame = 0;
     if (idleAnim) frame = Math.floor(millis() / GHOST_FRAME_MS) % cols;
-    else if (moving) frame = (cols === 3) ? WALK_CYCLE_3[phase % WALK_CYCLE_3.length] : (phase % cols);
+    else if (moving) {
+        if (cols === 3) frame = WALK_CYCLE_3[phase % WALK_CYCLE_3.length];
+        else if (cols > 3) frame = Math.floor(millis() / Math.round(WALK_CYCLE_MS / cols)) % cols;
+        else frame = phase % cols;
+    }
     drawSpriteMaybeFlipped(spr, dx, dy, drawW, drawH, flip,
         frame * CHAR_FW, row * CHAR_FH, CHAR_FW, CHAR_FH);
     return true;
