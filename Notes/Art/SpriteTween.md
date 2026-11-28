@@ -17,4 +17,16 @@ A move of N pixels needs about N − 1 in-betweens to land on every pixel along 
 
 An upscaled PNG made of solid blocks (a 16×16 drawing saved at 128×128) is read back down to the real pixels. Check **Pixels are already 1×** when the file is already at game size and happens to contain flat blocks.
 
+## Ghost sheet test
+
+`tools/sprite-tween/samples/ghost-sheet.png` is 32×96, three frames of 32×32 stacked. Each frame is a pair of ghosts. The right ghost matches the left one, with the tail two pixels further right.
+
+| File | Pose |
+|---|---|
+| `tools/sprite-tween/samples/ghost-start.png` | Eyes forward |
+| `tools/sprite-tween/samples/ghost-mid.png` | Blink, eyes shut |
+| `tools/sprite-tween/samples/ghost-end.png` | Eyes to the side, brows in |
+
+Drop start and end on the tween page for the long move. The blink is not on that path. Drop start and mid, then mid and end, to test the blink on its own.
+
 [[SPRITE_MAP]]
